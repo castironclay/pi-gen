@@ -1,4 +1,5 @@
 # pi-gen
+FORKED FROM https://github.com/rpi-distro/pi-gen
 
 Tool used to create Raspberry Pi OS images, and custom images based on Raspberry Pi OS,
 which was in turn derived from the Raspbian project.
@@ -8,6 +9,99 @@ Raspberry Pi OS 64 bit images are based primarily on Debian.
 
 **Note**: 32 bit images should be built from the `master` branch.
 64 bit images should be built from the `arm64` branch.
+
+## Morse Micro HaLow image (this fork)
+
+This fork builds a Raspberry Pi OS Lite (arm64) image for the Zero 2 W, Pi 3,
+Pi 4 and Pi 5 with Morse Micro 802.11ah (HaLow) support. One image runs on all
+of those boards.
+
+What the build adds on top of stock stages 0-2 (all under `stage2/`):
+
+| Step | What it does |
+|---|---|
+| `04-cloud-init` | Wi-Fi settings in `files/network-config` (first boot, `wlan0`) |
+| `05-build-tools` | build packages, plus the runtime libraries that must stay |
+| `06-morse-cli` | builds `morse_cli` (`mm8108-2.3.1`) into `/usr/sbin` |
+| `07-morse-hostap` | builds `wpa_supplicant_s1g`, `hostapd_s1g` and the `_cli_s1g` tools (mesh enabled) |
+| `08-morse-firmware` | installs Morse firmware and `morsemicro` BCFs into `/lib/firmware`, plus `bcf_default.bin` |
+| `09-extra-packages` | extra packages such as `vim` |
+| `10-morse-kernel` | installs the two prebuilt kernels and modules, and adds per-board `kernel=` lines to `config.txt` |
+| `11-halow-ifname` | udev rule that always names the HaLow interface `wlan1` |
+| `99-build-cleanup` | removes the compilers and `-dev` packages |
+
+The build only runs stages 0-2 (`STAGE_LIST` in `config`).
+
+### Build steps
+
+1. Build the kernels (once, and again only when the kernel or driver version changes):
+
+   ```bash
+   ./kernel/build-kernel.sh
+   ```
+
+   This runs in a Debian container, shallow-clones `MorseMicro/rpi-linux` at a
+   pinned commit and the `morse_driver` at a tag, and writes
+   `kernel-morse.img`, `kernel-morse_2712.img` and two module tarballs into
+   `stage2/10-morse-kernel/files/`. Those files are git-ignored. The image build
+   fails with a message if they are missing.
+   `kernel-morse.img` is for the Zero 2 W, Pi 3 and Pi 4 (4K pages).
+   `kernel-morse_2712.img` is for the Pi 5 (16K pages).
+
+2. Build the image:
+
+   ```bash
+   ./build-docker.sh
+   ```
+
+   The result is `deploy/image_<date>-halow-pi-lite.zip`. Flash it with
+   Raspberry Pi Imager. Use `PRESERVE_CONTAINER=1` to keep the build container
+   so you can inspect `/pi-gen/work/halow-pi/stage2/rootfs` with `docker exec`.
+   Do not use `CONTINUE=1` after changing a stage: it reuses the old rootfs.
+   Remove the container first with `docker rm -v pigen_work`.
+
+3. After booting a board, check:
+
+   ```bash
+   uname -r               # 6.12.21-morse-v8+ or 6.12.21-morse-2712+
+   lsmod | grep morse
+   ip -br link            # HaLow interface is wlan1
+   dmesg | grep -i morse
+   ```
+
+To boot the stock Raspberry Pi kernel instead, remove the `kernel=` lines from
+`/boot/firmware/config.txt`. The stock kernel has no Morse driver.
+
+### Building on an Apple Silicon Mac
+
+Docker Desktop runs arm64 containers natively, so both the kernel build and the
+image build run at full speed. This is the setup the fork was developed on.
+
+### Building on an x86_64 Linux machine
+
+This should work but has not been tested. You need Docker and nothing else.
+The build is slower than on Apple Silicon.
+
+- **Image build (`./build-docker.sh`).** pi-gen cannot run arm64 programs
+  natively on x86_64. `build-docker.sh` detects this and registers the
+  container's `qemu-aarch64` emulator, so every step that runs inside the
+  image is emulated. That includes the `morse_cli` and hostap compiles, and
+  makes steps 06 and 07 take noticeably longer. The build container runs with
+  `--privileged` to do this, so the host kernel must support `binfmt_misc`.
+- **Kernel build (`./kernel/build-kernel.sh`).** On x86_64 the script starts an
+  x86_64 container and cross-compiles with `aarch64-linux-gnu-gcc`, which is
+  much faster than emulating an arm64 compiler. No setup is needed.
+- **Disk and memory.** These are rough estimates, not measurements: about
+  20 GB of free disk for the Docker volume, work directory and images, and 8 GB
+  of RAM available to Docker.
+
+If the image build stops with `exec format error` or a failed
+`Checking native arm64 executable support`, the emulator was not registered.
+Check that `/proc/sys/fs/binfmt_misc` exists on the host and that Docker is
+allowed to run privileged containers.
+
+Delete the cached kernel source and compiler cache with
+`docker volume rm morse-kernel-build`.
 
 ## Dependencies
 

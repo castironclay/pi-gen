@@ -1,0 +1,9 @@
+#!/bin/sh
+# Load the Morse driver only after the onboard Wi-Fi has registered, so the
+# onboard chip keeps wlan0 and the HaLow interface becomes wlan1.
+i=0
+while [ "$i" -lt 30 ] && [ ! -e /sys/class/net/wlan0/phy80211 ]; do
+	i=$((i + 1))
+	sleep 1
+done
+exec /sbin/modprobe morse

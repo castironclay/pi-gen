@@ -100,3 +100,7 @@
 #runcmd:
 #- [ ls, -l, / ]
 #- [ sh, -xc, "echo $(date) ': hello world!'" ]
+
+# A user-data file with only comments is read as an empty config and logs a
+# warning on every boot. This is cloud-init's default, so it changes nothing.
+manage_etc_hosts: false

@@ -1,0 +1,4 @@
+# Always name the Morse Micro HaLow interface wlan1, leaving wlan0 for the
+# onboard Wi-Fi. DRIVERS matches the parent bus driver (morse_usb, morse_sdio
+# or morse_spi), so this works whichever bus the card is on.
+SUBSYSTEM=="net", ACTION=="add", KERNEL=="wlan*", DRIVERS=="morse_*", NAME="wlan1"

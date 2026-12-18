@@ -48,3 +48,14 @@
 #            ca-certificate: /etc/my_ca.pem
 
 #      regulatory-domain: GB
+
+network:
+  version: 2
+  wifis:
+    wlan0:
+      dhcp4: true
+      optional: true
+      regulatory-domain: US
+      access-points:
+        "SSID":
+          password: "PASSWORD"

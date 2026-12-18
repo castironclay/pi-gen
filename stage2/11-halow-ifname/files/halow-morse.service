@@ -1,0 +1,10 @@
+[Unit]
+Description=Load Morse HaLow driver after the onboard Wi-Fi
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/halow-load
+
+[Install]
+WantedBy=multi-user.target
