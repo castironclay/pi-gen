@@ -60,6 +60,11 @@ The build only runs stages 0-2 (`STAGE_LIST` in `config`).
    Do not use `CONTINUE=1` after changing a stage: it reuses the old rootfs.
    Remove the container first with `docker rm -v pigen_work`.
 
+   To run both steps in one command, use `./build-all.sh`. It builds the
+   kernels only if the files in `stage2/10-morse-kernel/files/` are missing
+   (`REBUILD_KERNEL=1 ./build-all.sh` forces a rebuild), removes any old
+   `pigen_work` container, then runs `build-docker.sh` with `PRESERVE_CONTAINER=1`.
+
 3. After booting a board, check:
 
    ```bash
